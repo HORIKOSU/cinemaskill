@@ -52,6 +52,10 @@
                       radial-gradient(circle at 88% 18%, rgba(255,255,255,.14) 0 2.5px, transparent 3.5px),
                       radial-gradient(circle at 78% 82%, rgba(255,255,255,.12) 0 3px, transparent 4px),
                       radial-gradient(circle at 22% 86%, rgba(255,255,255,.14) 0 2.5px, transparent 3.5px)}
+  /* 累計利用者数（トップカード右上） */
+  .hero-visitors{position:absolute;top:10px;right:12px;z-index:1;display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;padding:3px 10px 3px 8px;border-radius:999px;background:rgba(255,255,255,.16);font-variant-numeric:tabular-nums}
+  .hero-visitors[hidden]{display:none}
+  .hero-visitors .ic{width:13px;height:13px}
   .hero-num{position:relative;font-size:44px;font-weight:900;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
   .hero-stat.anim .hero-num{animation:heroPop .45s cubic-bezier(.34,1.56,.64,1)}
   .hero-num small{font-size:16px;font-weight:700;margin-left:3px;opacity:.85}
@@ -674,6 +678,40 @@
     try{ localStorage.setItem(RANK_STORAGE_KEY, String(idx)); }catch(e){}
     return prev!==null && !isNaN(prev) && idx>prev;
   }
+  /* ---------- 累計利用者数（Cloudflare Worker + KV で集計。端末ごとに1回だけ数える） ---------- */
+  var VISITOR_FLAG_KEY="cinemaskill_visitor_v1";       // この端末（ブラウザ）が数え済みか
+  var VISITOR_CACHE_KEY="cinemaskill_visitors_cache_v1"; // 最後に取得した人数（次回すぐ表示するため）
+  var visitorsCount=null;
+  function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+  function lsSet(k,v){ try{ localStorage.setItem(k,v); return true; }catch(e){ return false; } }
+  function visitorPillInner(){ return ic("users","nm")+'<span>累計 '+Number(visitorsCount).toLocaleString("ja-JP")+'人</span>'; }
+  function visitorPillHtml(){
+    if(visitorsCount===null) return '<div class="hero-visitors" id="heroVisitors" hidden></div>';
+    return '<div class="hero-visitors" id="heroVisitors" title="これまでにアプリを開いた端末の数">'+visitorPillInner()+'</div>';
+  }
+  function updateVisitorPill(){
+    var el=document.getElementById("heroVisitors"); if(!el) return;
+    if(visitorsCount===null){ el.hidden=true; return; }
+    el.innerHTML=visitorPillInner(); el.title="これまでにアプリを開いた端末の数"; el.hidden=false;
+  }
+  // 初回の端末だけ ?hit=1 を付けて人数を+1し、2回目以降は読み取りだけ。失敗したら表示しない（アプリ本体には影響しない）。
+  function initVisitorCounter(){
+    var cached=parseInt(lsGet(VISITOR_CACHE_KEY),10);
+    if(!isNaN(cached)){ visitorsCount=cached; updateVisitorPill(); }
+    var isNew=lsGet(VISITOR_FLAG_KEY)===null && lsSet(VISITOR_FLAG_KEY, "pending");
+    return fetch(PROXY_BASE_URL.replace(/\/$/,"")+"/counter"+(isNew?"?hit=1":""))
+      .then(function(r){ if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); })
+      .then(function(d){
+        var n=d&&d.visitors;
+        if(typeof n!=="number"||!isFinite(n)||n<0) throw new Error("bad");
+        visitorsCount=n; lsSet(VISITOR_CACHE_KEY,String(n)); if(isNew) lsSet(VISITOR_FLAG_KEY,"1");
+        updateVisitorPill();
+      })
+      .catch(function(){
+        if(isNew){ try{ localStorage.removeItem(VISITOR_FLAG_KEY); }catch(e){} } // 失敗時は次回もう一度数える
+      });
+  }
+
   function renderHero(){
     var c=countsByStatus(), t=countsByType();
     var total=state.items.length;
@@ -684,7 +722,7 @@
     heroEl.classList.toggle("anim", changed);
     heroEl.classList.toggle("rankup", rankedUp);
     var nextTxt = ri.next ? ('次のランク「'+esc(ri.next.name)+'」まであと '+ri.remain+' 本') : '最高ランクに到達しました';
-    var h='<div class="hero-num"><span id="heroNumVal">'+c.done+'</span><small>作品</small></div>'
+    var h=visitorPillHtml()+'<div class="hero-num"><span id="heroNumVal">'+c.done+'</span><small>作品</small></div>'
       +'<div class="hero-label">観た作品</div>'
       +'<div class="hero-rank"><span class="rank-ico">'+ic(ri.rank.icon,"nm")+'</span><div><div class="rank-lv">LEVEL '+ri.level+'</div><div class="rank-name">'+esc(ri.rank.name)+'</div></div></div>'
       +'<div class="rank-bar"><div class="rank-fill" style="width:'+ri.pct+'%"></div></div>'
@@ -2242,10 +2280,11 @@
     rd.readAsText(f);
   });
 
-  window.__cinemaskill={ state:state, save:save, render:render, searchTMDB:searchTMDB, makeItem:makeItem, openDetail:openDetail, openAddSheet:openAddSheet, openManualSheet:openManualSheet, openTrendSheet:openTrendSheet, computeGenreStats:computeGenreStats, setTmdbKey:setTmdbKey, tmdbKey:tmdbKey, exportItems:exportItems, importItems:importItems, fetchWatchProviders:fetchWatchProviders, monthlyCounts:monthlyCounts, minDoneYear:minDoneYear, monthlyGraphHtml:monthlyGraphHtml, fetchCredits:fetchCredits, isAnimeItem:isAnimeItem, typeLabelOf:typeLabelOf, countsByType:countsByType, fetchPersonCredits:fetchPersonCredits, sortPersonCredits:sortPersonCredits, openPersonSheet:openPersonSheet, fetchPersonProfile:fetchPersonProfile, fetchPersonReading:fetchPersonReading, fetchPersonFamily:fetchPersonFamily, parseFamilyRows:parseFamilyRows, familyHtml:familyHtml, readingFromWikipediaIntro:readingFromWikipediaIntro, renderPersonProfile:renderPersonProfile, ageFromBirthday:ageFromBirthday, romajiToKatakana:romajiToKatakana, displayName:displayName, isAlphabetName:isAlphabetName, fetchTvSeasons:fetchTvSeasons, makeSeasonItem:makeSeasonItem, openPreview:openPreview, openAddModeChoice:openAddModeChoice, openSeasonList:openSeasonList, openSeasonBatchShelfPick:openSeasonBatchShelfPick, katakanaToHiragana:katakanaToHiragana, searchReadingKey:searchReadingKey, titleMatchesQuery:titleMatchesQuery, visibleItems:visibleItems, showInfoOf:showInfoOf, openSeasonEditSheet:openSeasonEditSheet, applySeasonChange:applySeasonChange, searchTMDBPerson:searchTMDBPerson, openFavActorsSheet:openFavActorsSheet, backfillFavActorPhotos:backfillFavActorPhotos, setFavActorPhoto:setFavActorPhoto, isFavActor:isFavActor, addFavActor:addFavActor, removeFavActor:removeFavActor, creditsIsUsable:creditsIsUsable, renderCastSection:renderCastSection, updateFavActorsBadge:updateFavActorsBadge, promptTmdbKey:promptTmdbKey, verifyPassphrase:verifyPassphrase, wantItemsForProviders:wantItemsForProviders, distinctFlatrateProviders:distinctFlatrateProviders, ensureWantProvidersFresh:ensureWantProvidersFresh, renderProviderChips:renderProviderChips, findExistingItem:findExistingItem, isAdsTierProvider:isAdsTierProvider, renderPreviewCast:renderPreviewCast, rankInfo:rankInfo, checkRankUp:checkRankUp, countUp:countUp, renderHero:renderHero };
+  window.__cinemaskill={ state:state, save:save, render:render, searchTMDB:searchTMDB, makeItem:makeItem, openDetail:openDetail, openAddSheet:openAddSheet, openManualSheet:openManualSheet, openTrendSheet:openTrendSheet, computeGenreStats:computeGenreStats, setTmdbKey:setTmdbKey, tmdbKey:tmdbKey, exportItems:exportItems, importItems:importItems, fetchWatchProviders:fetchWatchProviders, monthlyCounts:monthlyCounts, minDoneYear:minDoneYear, monthlyGraphHtml:monthlyGraphHtml, fetchCredits:fetchCredits, isAnimeItem:isAnimeItem, typeLabelOf:typeLabelOf, countsByType:countsByType, fetchPersonCredits:fetchPersonCredits, sortPersonCredits:sortPersonCredits, openPersonSheet:openPersonSheet, fetchPersonProfile:fetchPersonProfile, fetchPersonReading:fetchPersonReading, fetchPersonFamily:fetchPersonFamily, parseFamilyRows:parseFamilyRows, familyHtml:familyHtml, readingFromWikipediaIntro:readingFromWikipediaIntro, renderPersonProfile:renderPersonProfile, ageFromBirthday:ageFromBirthday, romajiToKatakana:romajiToKatakana, displayName:displayName, isAlphabetName:isAlphabetName, fetchTvSeasons:fetchTvSeasons, makeSeasonItem:makeSeasonItem, openPreview:openPreview, openAddModeChoice:openAddModeChoice, openSeasonList:openSeasonList, openSeasonBatchShelfPick:openSeasonBatchShelfPick, katakanaToHiragana:katakanaToHiragana, searchReadingKey:searchReadingKey, titleMatchesQuery:titleMatchesQuery, visibleItems:visibleItems, showInfoOf:showInfoOf, openSeasonEditSheet:openSeasonEditSheet, applySeasonChange:applySeasonChange, searchTMDBPerson:searchTMDBPerson, openFavActorsSheet:openFavActorsSheet, backfillFavActorPhotos:backfillFavActorPhotos, setFavActorPhoto:setFavActorPhoto, isFavActor:isFavActor, addFavActor:addFavActor, removeFavActor:removeFavActor, creditsIsUsable:creditsIsUsable, renderCastSection:renderCastSection, updateFavActorsBadge:updateFavActorsBadge, promptTmdbKey:promptTmdbKey, verifyPassphrase:verifyPassphrase, wantItemsForProviders:wantItemsForProviders, distinctFlatrateProviders:distinctFlatrateProviders, ensureWantProvidersFresh:ensureWantProvidersFresh, renderProviderChips:renderProviderChips, findExistingItem:findExistingItem, isAdsTierProvider:isAdsTierProvider, renderPreviewCast:renderPreviewCast, rankInfo:rankInfo, checkRankUp:checkRankUp, countUp:countUp, renderHero:renderHero, initVisitorCounter:initVisitorCounter, visitorPillHtml:visitorPillHtml };
 
   load();
   render();
+  initVisitorCounter();
   // 合言葉が未設定の状態でリンクを開いた場合は、その場で入力を促す
   // （身内向けの初回セットアップをスムーズにするため。キャンセルしても他の操作は続けられる）
   if(!tmdbKey()){ promptTmdbKey(); }
