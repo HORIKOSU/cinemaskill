@@ -34,7 +34,7 @@
   .brand{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
   .ic{width:1.1em;height:1.1em;vertical-align:-.2em;margin-right:.3em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
   .ic.nm{margin-right:0}
-  .brand .logo{display:inline-flex;font-size:24px;color:var(--accent)}
+  .brand .logo{display:inline-flex;line-height:0;background:none} /* ヘッダーのアイコンは背景なし（透明） */
   .brand h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.02em}
   .skill-btns{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;margin-left:auto}
   .skillbtn{margin:0;border:none;background:var(--accent-soft);color:var(--accent-dk);font-family:inherit;font-weight:800;font-size:12.5px;padding:7px 13px;border-radius:999px;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center}
@@ -345,7 +345,7 @@
 <body>
 <header class="app">
   <div class="brand">
-    <span class="logo"><svg class="ic nm" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
+    <span class="logo"><svg viewBox="1 2 22 20" width="33" height="30" fill="none" stroke="#4f58cf" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></span>
     <h1>Cinemaskill</h1>
     <div class="skill-btns">
       <button class="skillbtn" id="trendBtn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>傾向</button>
